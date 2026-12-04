@@ -436,6 +436,14 @@ def previsao_cartoes():
         key=lambda x: (x['ano_int'], x['mes_int'])
     )
 
+    mes_atual = hoje.year * 12 + hoje.month
+    meses_resumo = [
+        item['ano_int'] * 12 + item['mes_int']
+        for item in resumo_global['detalhes_mensais']
+    ]
+    periodo_padrao = [mes for mes in meses_resumo if mes_atual - 4 <= mes <= mes_atual + 11]
+    periodo_resumo = periodo_padrao or meses_resumo or [mes_atual]
+
     # Passivo: soma do mês atual em diante (até o último registro disponível)
     resumo_global['passivo_total'] = sum(
         item['total'] for item in resumo_global['detalhes_mensais']
@@ -455,6 +463,9 @@ def previsao_cartoes():
                          previsoes=previsoes,
                          meses_labels=meses_labels,
                          resumo_global=resumo_global,
+                         mes_atual=mes_atual,
+                         periodo_inicio=periodo_resumo[0],
+                         periodo_fim=periodo_resumo[-1],
                          categorias=categorias)
 
 @relatorios_bp.route('/api/fatura-detalhes/<int:cartao_id>/<int:mes>/<int:ano>')

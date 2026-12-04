@@ -56,19 +56,91 @@
 .fc-summary-title { font-size: .95rem; font-weight: 600; margin: 0; }
 
 .fc-summary-rows-wrap {
-    display: flex; flex-direction: column; align-items: center;
+    width: min(100%, 45rem);
+    margin-inline: auto;
+    padding: .8rem clamp(.65rem, 2vw, 1.25rem) 1rem;
+}
+.fc-period-selector {
+    font-size: .8rem;
+    margin-bottom: .6rem;
+}
+.fc-period-selector summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .3rem .55rem;
+    width: fit-content;
+    margin-left: auto;
+    padding: .35rem .6rem;
+    border-radius: .5rem;
+    list-style: none;
+    color: var(--fc-muted);
+    cursor: pointer;
+}
+.fc-period-selector summary::-webkit-details-marker { display: none; }
+.fc-period-selector summary:hover,
+.fc-period-selector[open] summary { background: var(--fc-bg); }
+.fc-period-selector[open] summary .bi-chevron-down { transform: rotate(180deg); }
+.fc-period-selector summary:focus-visible {
+    outline: 2px solid var(--fc-primary);
+    outline-offset: 2px;
+}
+.fc-period-caption { color: var(--fc-text); font-weight: 600; }
+.fc-period-form {
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .45rem;
+    padding: .65rem;
+    background: #f8fafc;
+    border: 1px solid var(--fc-border);
+    border-radius: .65rem;
+}
+.fc-period-form label { display: block; margin-bottom: .2rem; font-weight: 600; }
+.fc-summary-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--fc-border);
+    border-radius: .8rem;
 }
 .fc-summary-row {
     display: flex; justify-content: space-between; align-items: center;
-    width: 100%; max-width: 540px;
-    padding: .5rem 1rem;
-    border-bottom: 1px solid var(--fc-border);
-    transition: background .13s;
+    gap: .35rem .7rem;
+    min-height: 2.45rem;
+    padding: .45rem clamp(.55rem, 1.5vw, .9rem);
+    border-inline-start: 3px solid transparent;
+    border-radius: .7rem;
 }
-.fc-summary-row:last-of-type { border-bottom: none; }
-.fc-summary-row:hover { background: #f0f7ff; }
-.fc-summary-row-label { font-size: .88rem; font-weight: 500; color: var(--fc-text); }
-.fc-summary-row-value { font-size: .9rem; font-weight: 700; color: var(--fc-primary); }
+.fc-summary-row[hidden] { display: none; }
+.fc-summary-row:nth-child(even) { background: #f8fafc; }
+.fc-summary-row-month { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem .55rem; }
+.fc-summary-row-label { font-size: .88rem; font-weight: 550; color: var(--fc-text); white-space: nowrap; }
+.fc-summary-row-value {
+    font-size: .92rem;
+    font-weight: 650;
+    color: #334155;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.fc-summary-row.is-current-month {
+    padding-block: .6rem;
+    border-inline-start-color: var(--fc-primary);
+    background: #edf2ff;
+}
+.fc-summary-row.is-current-month .fc-summary-row-label { font-weight: 700; }
+.fc-summary-row.is-current-month .fc-summary-row-value { color: #243ba2; font-size: 1.08rem; font-weight: 800; }
+.fc-current-month-label {
+    padding: .15rem .4rem;
+    border-radius: 1rem;
+    background: #dce6ff;
+    color: #263e98;
+    font-size: .66rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
 
 .fc-total-row {
     background: #f8fafc;
@@ -309,12 +381,41 @@
 
     <div class="collapse show" id="resumo-global-body">
     <div class="fc-summary-rows-wrap">
-    {% for item in resumo_global.detalhes_mensais %}
-    <div class="fc-summary-row">
-        <span class="fc-summary-row-label">{{ item.mes_referencia }}</span>
-        <span class="fc-summary-row-value">R$ {{ "{:,.2f}".format(item.total|float)|replace(',','X')|replace('.',',')|replace('X','.') }}</span>
-    </div>
-    {% endfor %}
+        <details class="fc-period-selector" id="fc-period-selector">
+            <summary>
+                <i class="bi bi-calendar3" aria-hidden="true"></i>
+                <span class="fc-period-caption">Período</span>
+                <span id="fc-period-caption"></span>
+                <i class="bi bi-chevron-down" aria-hidden="true"></i>
+            </summary>
+            <form class="fc-period-form" id="fc-period-form" aria-label="Período do resumo">
+                {% for id, rotulo, periodo in [('inicio', 'De', periodo_inicio), ('fim', 'Até', periodo_fim)] %}
+                <div>
+                    <label for="fc-period-{{ id }}">{{ rotulo }}</label>
+                    <select class="form-select form-select-sm" id="fc-period-{{ id }}">
+                        {% for item in resumo_global.detalhes_mensais %}
+                        {% set mes = item.ano_int * 12 + item.mes_int %}
+                        <option value="{{ mes }}"{% if mes == periodo %} selected{% endif %}>{{ item.mes_referencia }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Aplicar</button>
+            </form>
+        </details>
+
+        <ul class="fc-summary-list" id="fc-summary-list" aria-label="Faturas previstas por mês">
+            {% for item in resumo_global.detalhes_mensais %}
+            {% set mes = item.ano_int * 12 + item.mes_int %}
+            <li class="fc-summary-row{% if mes == mes_atual %} is-current-month{% endif %}" data-mes="{{ mes }}"{% if mes == mes_atual %} aria-current="date"{% endif %}{% if mes < periodo_inicio or mes > periodo_fim %} hidden{% endif %}>
+                <span class="fc-summary-row-month">
+                    <span class="fc-summary-row-label">{{ item.mes_referencia }}</span>
+                    {% if mes == mes_atual %}<span class="fc-current-month-label">Mês atual</span>{% endif %}
+                </span>
+                <span class="fc-summary-row-value">R$ {{ "{:,.2f}".format(item.total|float)|replace(',','X')|replace('.',',')|replace('X','.') }}</span>
+            </li>
+            {% endfor %}
+        </ul>
     </div>
 
     <!-- Gráfico Global -->
@@ -323,27 +424,6 @@
             <div class="fc-summary-chart-label mb-0"><i class="bi bi-bar-chart-line me-1"></i>Evolução Mensal — Todos os Cartões</div>
             <div class="d-flex gap-3" style="font-size:.78rem">
                 <span><span style="display:inline-block;width:12px;height:12px;background:#10b981;border-radius:3px;margin-right:4px"></span>Faturas Previstas</span>
-            </div>
-        </div>
-        <div class="row g-2 align-items-end mb-2">
-            <div class="col-6 col-sm-auto">
-                <label class="form-label small fw-semibold mb-1">De</label>
-                <div class="input-group input-group-sm">
-                    <select class="form-select form-select-sm" id="fc-mes-inicio" style="flex:1.2"></select>
-                    <input type="number" class="form-control form-control-sm" id="fc-ano-inicio" style="width:90px;flex:0 0 90px">
-                </div>
-            </div>
-            <div class="col-6 col-sm-auto">
-                <label class="form-label small fw-semibold mb-1">Até</label>
-                <div class="input-group input-group-sm">
-                    <select class="form-select form-select-sm" id="fc-mes-fim" style="flex:1.2"></select>
-                    <input type="number" class="form-control form-control-sm" id="fc-ano-fim" style="width:90px;flex:0 0 90px">
-                </div>
-            </div>
-            <div class="col-auto">
-                <button class="btn btn-sm btn-primary" id="btnAtualizarGraficoGlobal" title="Atualizar gráfico">
-                    <i class="bi bi-arrow-repeat"></i> Atualizar
-                </button>
             </div>
         </div>
         <div style="height:220px;">
@@ -596,9 +676,7 @@
         // Inicializar Filtros de Visibilidade (LocalStorage)
         loadFilterState();
 
-        // Gráfico Global
-        initGraficoGlobal();
-        document.getElementById('btnAtualizarGraficoGlobal').addEventListener('click', renderGraficoGlobal);
+        initPeriodoResumo();
 
         // Inicializar gráficos para cada cartão
         {% for cartao in previsoes %}
@@ -656,40 +734,52 @@
     });
 
     // ── Gráfico Global ──────────────────────────────────────────────
-    const meusMesesPt = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
     const dadosGlobalMensais = {{ resumo_global.detalhes_mensais | tojson }};
     let chartGlobal = null;
 
-    function initGraficoGlobal() {
-        const selMesIni = document.getElementById('fc-mes-inicio');
-        const selMesFim = document.getElementById('fc-mes-fim');
-        meusMesesPt.forEach((nome, i) => {
-            selMesIni.add(new Option(nome, i + 1));
-            selMesFim.add(new Option(nome, i + 1));
+    function initPeriodoResumo() {
+        const seletor = document.getElementById('fc-period-selector');
+        if (!seletor) return;
+
+        const inicio = document.getElementById('fc-period-inicio');
+        const fim = document.getElementById('fc-period-fim');
+        const legenda = document.getElementById('fc-period-caption');
+        const linhas = document.querySelectorAll('#fc-summary-list [data-mes]');
+
+        const atualizarResumo = () => {
+            const primeiroMes = Number(inicio.value);
+            const ultimoMes = Number(fim.value);
+            const noPeriodo = mes => mes >= primeiroMes && mes <= ultimoMes;
+            linhas.forEach(linha => {
+                linha.hidden = !noPeriodo(Number(linha.dataset.mes));
+            });
+            const primeiroRotulo = inicio.selectedOptions[0].textContent;
+            const ultimoRotulo = fim.selectedOptions[0].textContent;
+            legenda.textContent = primeiroMes === ultimoMes
+                ? primeiroRotulo
+                : `${primeiroRotulo} – ${ultimoRotulo}`;
+            renderGraficoGlobal(dadosGlobalMensais.filter(item => noPeriodo(item.ano_int * 12 + item.mes_int)));
+        };
+
+        const limparValidacao = () => fim.setCustomValidity('');
+        inicio.addEventListener('change', limparValidacao);
+        fim.addEventListener('change', limparValidacao);
+        document.getElementById('fc-period-form').addEventListener('submit', event => {
+            event.preventDefault();
+            if (Number(fim.value) < Number(inicio.value)) {
+                fim.setCustomValidity('Escolha um mês igual ou posterior ao mês inicial.');
+                fim.reportValidity();
+                return;
+            }
+            atualizarResumo();
+            seletor.open = false;
+            seletor.querySelector('summary').focus();
         });
 
-        const hoje = new Date();
-        const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 12, 1);
-
-        document.getElementById('fc-mes-inicio').value = hoje.getMonth() + 1;
-        document.getElementById('fc-ano-inicio').value = hoje.getFullYear();
-        document.getElementById('fc-mes-fim').value = fim.getMonth() + 1;
-        document.getElementById('fc-ano-fim').value = fim.getFullYear();
-
-        renderGraficoGlobal();
+        atualizarResumo();
     }
 
-    function renderGraficoGlobal() {
-        const mi = parseInt(document.getElementById('fc-mes-inicio').value);
-        const ai = parseInt(document.getElementById('fc-ano-inicio').value);
-        const mf = parseInt(document.getElementById('fc-mes-fim').value);
-        const af = parseInt(document.getElementById('fc-ano-fim').value);
-
-        const filtrados = dadosGlobalMensais.filter(item => {
-            const chaveAtual = item.ano_int * 12 + item.mes_int;
-            return chaveAtual >= (ai * 12 + mi) && chaveAtual <= (af * 12 + mf);
-        });
-
+    function renderGraficoGlobal(filtrados) {
         const labels = filtrados.map(item => item.mes_referencia);
         const data = filtrados.map(item => item.total);
 
